@@ -5,7 +5,7 @@ import random
 
 from kuhn_matchup import expected_payoff, seat_average, opponent_profiles
 from kuhn_response import baseline
-from pokerbot_lab import POLICIES, play_hand
+from pokerbot_lab import LEGAL, Observation, POLICIES, play_hand
 
 
 class MatchupTests(unittest.TestCase):
@@ -32,3 +32,32 @@ class MatchupTests(unittest.TestCase):
     def test_malformed_table_is_rejected(self):
         with self.assertRaises(ValueError):
             expected_payoff({}, baseline(Fraction(1, 3)))
+
+    def test_random_opponent_table_matches_each_uniform_choice(self):
+        # Enumerate both equally likely choice indices for every observation.
+        # The restricted RNG also catches changes to the sampling mechanism.
+        class ChoiceIndex:
+            def __init__(self, index, actions):
+                self.index = index
+                self.actions = actions
+                self.calls = 0
+
+            def choice(self, options):
+                if tuple(options) != self.actions:
+                    raise AssertionError("Random opponent changed choice weights or actions")
+                self.calls += 1
+                return options[self.index]
+
+        profile = opponent_profiles()['random']
+        for history, actions in LEGAL.items():
+            for card in range(3):
+                with self.subTest(history=history, card=card):
+                    observation = Observation(card, history, len(history) % 2, actions)
+                    outcomes = []
+                    for index in range(len(actions)):
+                        rng = ChoiceIndex(index, actions)
+                        outcomes.append(POLICIES['random'](observation, rng))
+                        self.assertEqual(rng.calls, 1)
+                    self.assertTrue(all(action in actions for action in outcomes))
+                    probability = Fraction(outcomes.count(actions[1]), len(actions))
+                    self.assertEqual(probability, profile[history][card])

@@ -249,3 +249,10 @@ Tests compare deterministic table matchups with the practice engine over all
 six deals, check the equilibrium value of -1/18 for the first seat, and check
 seat-swapping signs. The tables for these fixed opponents are explicit in
 `kuhn_matchup.py` and should be reviewed if their executable policies change.
+
+The random opponent also has a deterministic table-agreement check. For all
+12 card/history observations, the test enumerates both uniform choice indices,
+checks the offered actions and verifies the resulting 1/2 probability in the
+analysis table. A deliberate mutation that always returns the first action
+fails all 12 observations. Changes to the opponent's sampling mechanism require
+reviewing this check alongside the declared table.
