@@ -256,3 +256,12 @@ checks the offered actions and verifies the resulting 1/2 probability in the
 analysis table. A deliberate mutation that always returns the first action
 fails all 12 observations. Changes to the opponent's sampling mechanism require
 reviewing this check alongside the declared table.
+
+An exhaustive engine cross-check also evaluates each of the five executable
+policies against random in both seat assignments. It enumerates six deals and
+216 equally likely random-draw sequences per matchup, for 12,960 engine runs
+across ten cases. Six probability bins represent the current 1/6, 1/3 and 1/2
+thresholds exactly. Unused trailing draws preserve the weight of shorter hands.
+All case averages equal the table evaluator's exact fractions and all action
+failure counts are zero. This check depends on the current probability
+thresholds and the three-decision maximum of this Kuhn game.

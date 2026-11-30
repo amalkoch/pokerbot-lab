@@ -1,6 +1,6 @@
 import unittest
 from fractions import Fraction
-from itertools import permutations
+from itertools import permutations, product
 import random
 
 from kuhn_matchup import expected_payoff, seat_average, opponent_profiles
@@ -61,3 +61,37 @@ class MatchupTests(unittest.TestCase):
                     self.assertTrue(all(action in actions for action in outcomes))
                     probability = Fraction(outcomes.count(actions[1]), len(actions))
                     self.assertEqual(probability, profile[history][card])
+
+    def test_stochastic_matchups_match_exhaustive_engine_outcomes(self):
+        # Six equiprobable bins represent the policies' 1/6, 1/3 and 1/2
+        # thresholds exactly. A hand consumes at most three random draws.
+        # Unused trailing draws repeat shorter paths with correct weight.
+        class DrawSequence:
+            def __init__(self, bins):
+                self.bins = iter(bins)
+
+            def random(self):
+                return (next(self.bins) + 0.5) / 6
+
+            def choice(self, options):
+                if len(options) != 2:
+                    raise AssertionError("Expected two legal actions")
+                return options[next(self.bins) // 3]
+
+        tables = opponent_profiles()
+        tables.update(mixed=baseline(Fraction(1, 3)),
+                      low_bluff=baseline(Fraction(1, 6)))
+        for name in tables:
+            for first, second in ((name, 'random'), ('random', name)):
+                with self.subTest(first=first, second=second):
+                    total = 0
+                    failures = [0, 0]
+                    for cards in permutations(range(3), 2):
+                        for bins in product(range(6), repeat=3):
+                            rng = DrawSequence(bins)
+                            total += play_hand(
+                                cards, (POLICIES[first], POLICIES[second]),
+                                (rng, rng), failures=failures)[0]
+                    self.assertEqual(failures, [0, 0])
+                    self.assertEqual(Fraction(total, 6 * 6**3),
+                                     expected_payoff(tables[first], tables[second]))
