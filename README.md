@@ -1,6 +1,28 @@
 # Pokerbot Lab
 
-An unofficial, offline practice arena for learning to build, test, and improve poker agents under time pressure. Built for Arzu Malkoch's competition preparation.
+An unofficial, offline practice arena for learning to build, test, and evaluate poker agents. Built for Arzu Malkoch's competition preparation. Current work focuses on reproducible evaluation and documentation of the practice lab.
+
+## Evaluation results at a glance
+
+The current case study compares the fixed `low_bluff` and `mixed` policies in
+two-player Kuhn poker. All values below use simulated chips per hand.
+
+| Evaluation question | Result | Reproduce or inspect |
+| --- | --- | --- |
+| How does reduced bluffing perform against the three fixed opponents? | Exact candidate-minus-baseline differences are −1/24 against cautious, +1/18 against calling, and −1/48 against random. | `python3 kuhn_matchup.py` |
+| What happens when opponents have equal weights? | Exact mean difference is −1/432, approximately −0.002315. The 20-seed estimate is −0.001425. | [480,000-hand replication](results/low_bluff_replication.json) |
+| How sensitive is the comparison to the opponent population? | The exact advantage crosses zero at 36% calling opponents when cautious and random split the remaining weight equally. | [Population analysis](EVALUATION.md#sensitivity-to-the-opponent-population) |
+| How much can an optimal response gain? | Equal-seat opponent gains are 1/24 against mixed and 1/12 against low_bluff. | `python3 kuhn_response.py` |
+
+The original fixed-opponent promotion rule rejected `low_bluff`. The later
+replication and exact calculations preserve the same directions of the three
+opponent-level differences. See the [evaluation walkthrough](EVALUATION.md)
+for commands, uncertainty, sign conventions and the engine cross-checks.
+
+The scope is fixed, stateless practice policies and the specified Kuhn model.
+Local latency observations, finite opponent comparisons and exact best responses
+answer different questions. A full timed build session and longer-budget solver
+comparisons remain outstanding.
 
 ## Run it
 
@@ -251,12 +273,12 @@ See [DATASETS.md](DATASETS.md) for a ranked source review, a full PokerBench CSV
 
 See [RESEARCH.md](RESEARCH.md) for library and algorithm comparisons, reproducible training commands, 100,000 simulated hands, and validation against all 1,025,010 UCI hand labels. OpenSpiel and PokerKit are optional research dependencies.
 
-## Next increments
+## Remaining evaluation work
 
 - Repeat timed solver comparisons at larger budgets and evaluate exported policies against practice opponents.
-- Extend the binary risk exercise with explicitly modeled ties and sunk-pot states.
-- Add more practice opponents and constrained, legal-action adapters.
-- Run a timed 60-minute build drill; adapt to the official interface only when released.
+- Record an actual 60-minute practice build session using the checkpoint reviewer.
+- Evaluate the ICM exercise under additional explicitly modeled risk scenarios.
+- Preserve code revisions, failed candidates and machine context for each experiment.
 
 ## Exact best responses in Kuhn poker
 
