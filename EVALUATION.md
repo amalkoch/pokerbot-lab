@@ -265,3 +265,36 @@ thresholds exactly. Unused trailing draws preserve the weight of shorter hands.
 All case averages equal the table evaluator's exact fractions and all action
 failure counts are zero. This check depends on the current probability
 thresholds and the three-decision maximum of this Kuhn game.
+
+## One-second solver budgets
+
+The December 2 local run extends the earlier 0.2-second update-loop experiment
+to a requested one second per solver. Both games use CFR, CFR+ and external
+MCCFR with three repeats, rotating execution order. Run:
+
+```sh
+.venv/bin/python timed_training.py --seconds 1 --seeds 17 29 43
+```
+
+The [complete report](results/timed_training_1s.json) contains all 18 runs,
+iteration counts, setup/evaluation times, environment, source hash and command.
+Median exploitability across the three repeats is:
+
+| Practice game | CFR | CFR+ | External MCCFR |
+| --- | ---: | ---: | ---: |
+| Kuhn | 0.00004081 | 0.00000439 | 0.00145727 |
+| Leduc | 0.06173311 | 0.00741852 | 0.11362290 |
+
+Each median is below the corresponding value in the earlier 0.2-second report.
+CFR+ has the lowest median for both games in this run. These runs occurred on
+different dates with uncontrolled background load, so comparisons also reflect
+runtime conditions. Three repeats provide limited evidence about variability.
+CFR repeats measure timing variation, while external MCCFR also uses random
+seeds. Compare metrics within the same game.
+
+The largest observed update-loop overshoot was 5.2611 ms. The timer checks
+between updates, and construction and evaluation times are reported separately.
+A first attempt overlapped with unit tests and was discarded for that reason.
+The retained complete run started after those tests finished, with no other
+assistant-started test or benchmark running alongside it. All 67 tests passed.
+These are offline practice training measurements on local hardware.
