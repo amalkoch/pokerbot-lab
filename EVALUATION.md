@@ -298,3 +298,47 @@ A first attempt overlapped with unit tests and was discarded for that reason.
 The retained complete run started after those tests finished, with no other
 assistant-started test or benchmark running alongside it. All 67 tests passed.
 These are offline practice training measurements on local hardware.
+
+### Variation across solver repeats
+
+Observed ranges from the three retained repeats per algorithm and game:
+
+| Game | Algorithm | Exploitability minimum–maximum | Iteration minimum–maximum |
+| --- | --- | ---: | ---: |
+| kuhn_poker | cfr | 0.00003507–0.00004139 | 40025–43646 |
+| kuhn_poker | cfr_plus | 0.00000377–0.00000506 | 38674–48255 |
+| kuhn_poker | external_mccfr | 0.00132380–0.00193984 | 308712–372513 |
+| leduc_poker | cfr | 0.05768587–0.06970000 | 135–177 |
+| leduc_poker | cfr_plus | 0.00704776–0.00749721 | 147–154 |
+| leduc_poker | external_mccfr | 0.10880449–0.11478512 | 47562–52972 |
+
+Within each game, every observed CFR+ value is below every CFR value, and
+every CFR value is below every external MCCFR value. The observed ranges
+support the median ordering for this particular run. Three repeats and one
+machine leave substantial limits on generalization.
+
+Iteration counts also vary despite the common requested time budget. For
+CFR and CFR+, this changes the deterministic training trajectory's stopping
+point. External MCCFR additionally varies its random samples. Its much larger
+iteration count comes from a different update procedure, so compare final
+exploitability and measured time when assessing quality per training budget.
+
+These minima and maxima summarize observed repeats. They do not estimate a
+confidence interval or isolate the effects of random seed, execution order
+and background load. To reproduce the ranges from the saved report:
+
+```sh
+python3 - <<'PYCODE'
+import json
+
+with open('results/timed_training_1s.json') as source:
+    records = json.load(source)['records']
+for game in ('kuhn_poker', 'leduc_poker'):
+    for algorithm in ('cfr', 'cfr_plus', 'external_mccfr'):
+        rows = [row for row in records
+                if row['game'] == game and row['algorithm'] == algorithm]
+        values = [row['exploitability'] for row in rows]
+        counts = [row['iterations'] for row in rows]
+        print(game, algorithm, min(values), max(values), min(counts), max(counts))
+PYCODE
+```
