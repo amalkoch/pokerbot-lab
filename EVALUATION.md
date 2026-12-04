@@ -342,3 +342,47 @@ for game in ('kuhn_poker', 'leduc_poker'):
         print(game, algorithm, min(values), max(values), min(counts), max(counts))
 PYCODE
 ```
+
+### Measured setup, training and evaluation cost
+
+The following medians use milliseconds and the same 18 retained runs. The
+combined column is the median of each run's sum of the three measured stages.
+
+| Game | Algorithm | Setup ms | Training ms | Evaluation ms | Combined ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| kuhn_poker | cfr | 0.024 | 1000.019 | 0.163 | 1000.208 |
+| kuhn_poker | cfr_plus | 0.019 | 1000.016 | 0.145 | 1000.183 |
+| kuhn_poker | external_mccfr | 0.014 | 1000.002 | 0.142 | 1000.158 |
+| leduc_poker | cfr | 3.290 | 1003.148 | 26.826 | 1033.955 |
+| leduc_poker | cfr_plus | 3.267 | 1003.644 | 27.460 | 1033.727 |
+| leduc_poker | external_mccfr | 0.006 | 1000.009 | 27.350 | 1027.366 |
+
+The Leduc combined medians are approximately 1.027–1.034 seconds for a
+one-second requested update budget. Exact exploitability evaluation accounts
+for roughly 27 ms per run. In Kuhn the measured setup and evaluation costs
+are much smaller. Budget a complete experiment using all measured stages.
+
+Adding stage medians can differ from the median combined time because the
+middle-ranked run can change across stages. Compute each run's total first.
+These totals cover solver construction, the update loop and final evaluation.
+Imports, game loading, serialization, process startup and other surrounding
+work are outside these timers. A full end-to-end runtime measurement would
+also include those costs. Quality rankings above remain comparisons under the
+requested update-loop budget, with the measured additional costs reported here.
+
+Reproduce the combined medians:
+
+```sh
+python3 - <<'PYCODE'
+import json
+import statistics
+with open('results/timed_training_1s.json') as source:
+    records = json.load(source)['records']
+fields = ('construction_seconds', 'training_seconds', 'evaluation_seconds')
+for game in ('kuhn_poker', 'leduc_poker'):
+    for algorithm in ('cfr', 'cfr_plus', 'external_mccfr'):
+        totals = [1000 * sum(row[key] for key in fields) for row in records
+                  if row['game'] == game and row['algorithm'] == algorithm]
+        print(game, algorithm, f'{statistics.median(totals):.3f} ms')
+PYCODE
+```
