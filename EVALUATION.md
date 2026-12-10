@@ -386,3 +386,23 @@ for game in ('kuhn_poker', 'leduc_poker'):
         print(game, algorithm, f'{statistics.median(totals):.3f} ms')
 PYCODE
 ```
+
+### Complete CLI experiment timing
+
+Run `.venv/bin/python measure_training_cli.py` to launch the existing
+one-second, 18-run experiment in a child process using the same interpreter.
+The parent timer begins before launch and ends after the child exits and its
+output is captured. A failed child raises an error instead of reporting success.
+
+The [December 10 observation](results/training_cli_timing.json) measured
+18.485153 seconds overall and 18.310492 seconds summed across the child stage
+timers. The residual was 0.174661 seconds. It includes imports, game creation,
+other untimed child work, output serialization and capture, startup and exit.
+This residual cannot identify the cost of any individual uninstrumented step.
+Parent-side JSON parsing and saving the final report occur after the timer.
+
+The report retains all 18 child results, environment details and the solver
+script hash. All runs completed with positive iteration counts and finite
+exploitability. This single local observation has uncontrolled background load.
+It shows the boundary of the measurement and supplies a command for repeated
+measurement when planning full experiment budgets.
