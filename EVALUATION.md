@@ -406,3 +406,10 @@ script hash. All runs completed with positive iteration counts and finite
 exploitability. This single local observation has uncontrolled background load.
 It shows the boundary of the measurement and supplies a command for repeated
 measurement when planning full experiment budgets.
+
+If the measured child fails, the wrapper exits unsuccessfully and prints the
+child's exit status and captured diagnostic to stderr. Invalid JSON also
+produces an explicit error. These failures produce no success report on stdout.
+On success, child warnings remain available in the report's `child_stderr`.
+CLI tests exercise these paths with short real child processes, including a
+failure after partial stdout and a successful report with a warning.

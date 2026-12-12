@@ -16,10 +16,22 @@ def main():
     command = [sys.executable, 'timed_training.py', '--seconds', '1',
                '--seeds', '17', '29', '43']
     start = time.perf_counter()
-    completed = subprocess.run(command, cwd=directory, capture_output=True,
-                               text=True, check=True)
+    try:
+        completed = subprocess.run(command, cwd=directory, capture_output=True,
+                                   text=True, check=True)
+    except subprocess.CalledProcessError as error:
+        print(f'Training process failed (exit {error.returncode}).', file=sys.stderr)
+        if error.stderr:
+            print(error.stderr, file=sys.stderr, end='')
+        raise SystemExit(1) from None
     elapsed = time.perf_counter() - start
-    report = json.loads(completed.stdout)
+    try:
+        report = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        print('Training process returned invalid JSON.', file=sys.stderr)
+        if completed.stderr:
+            print(completed.stderr, file=sys.stderr, end='')
+        raise SystemExit(1) from None
     stages = ('construction_seconds', 'training_seconds', 'evaluation_seconds')
     measured = sum(row[key] for row in report['records'] for key in stages)
     print(json.dumps({
