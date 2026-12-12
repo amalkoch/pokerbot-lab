@@ -413,3 +413,11 @@ produces an explicit error. These failures produce no success report on stdout.
 On success, child warnings remain available in the report's `child_stderr`.
 CLI tests exercise these paths with short real child processes, including a
 failure after partial stdout and a successful report with a warning.
+
+The wrapper also requires a nonempty list of records with finite, nonnegative
+numeric construction, training and evaluation durations. Missing fields, boolean
+or string values, negative durations, NaN, infinity and an overflowing total
+fail with a diagnostic and no stdout report. Zero durations remain valid.
+This validates timing accounting only; it does not validate solver quality or
+enforce the expected experiment size. A successful child exit alone is not
+evidence that its measurements are usable.

@@ -44,3 +44,36 @@ class MeasurementCliTests(unittest.TestCase):
         self.assertIn('example warning', output['child_stderr'])
         self.assertGreater(output['parent_elapsed_seconds'], 0)
         self.assertEqual(output['sum_child_stage_seconds'], 0)
+
+    def test_invalid_timing_reports_never_emit_success(self):
+        malformed = [None, [], {}, {'records': []}, {'records': {}},
+                     {'records': [None]}, {'records': [{}]}]
+        for value in (None, True, '1', -1, float('nan'), float('inf'),
+                      -float('inf'), 10 ** 400):
+            for key in ('construction_seconds', 'training_seconds', 'evaluation_seconds'):
+                row = dict.fromkeys(('construction_seconds', 'training_seconds',
+                                     'evaluation_seconds'), 0)
+                row[key] = value
+                malformed.append({'records': [row]})
+        malformed.append({'records': [dict.fromkeys(
+            ('construction_seconds', 'training_seconds', 'evaluation_seconds'), 1e308)]})
+        for report in malformed:
+            with self.subTest(report=report):
+                result = self.run_child(
+                    "import sys\nprint('child diagnostic', file=sys.stderr)\n"
+                    + 'print(' + repr(json.dumps(report)) + ')\n')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('invalid timing report', result.stderr)
+                self.assertIn('child diagnostic', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+
+    def test_nonzero_durations_are_summed_across_records(self):
+        report = {'records': [dict(construction_seconds=1, training_seconds=0.5,
+                                   evaluation_seconds=0.25)] * 2}
+        result = self.run_child('print(' + repr(json.dumps(report)) + ')\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output['sum_child_stage_seconds'], 3.5)
+        self.assertEqual(output['outside_child_stages_seconds'],
+                         output['parent_elapsed_seconds'] - 3.5)
