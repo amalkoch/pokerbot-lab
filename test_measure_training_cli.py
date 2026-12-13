@@ -1,5 +1,6 @@
 """Exercise the real CLI with tiny child scripts, avoiding solver training."""
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 import sys
@@ -71,9 +72,27 @@ class MeasurementCliTests(unittest.TestCase):
     def test_nonzero_durations_are_summed_across_records(self):
         report = {'records': [dict(construction_seconds=1, training_seconds=0.5,
                                    evaluation_seconds=0.25)] * 2}
-        result = self.run_child('print(' + repr(json.dumps(report)) + ')\n')
+        source = 'print(' + repr(json.dumps(report)) + ')\n'
+        result = self.run_child(source)
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)
         self.assertEqual(output['sum_child_stage_seconds'], 3.5)
+        self.assertEqual(output['timed_training_sha256'],
+                         hashlib.sha256(source.encode()).hexdigest())
+        self.assertEqual(output['measurement_wrapper_sha256'], hashlib.sha256(
+            Path(__file__).with_name('measure_training_cli.py').read_bytes()).hexdigest())
         self.assertEqual(output['outside_child_stages_seconds'],
                          output['parent_elapsed_seconds'] - 3.5)
+
+    def test_changed_or_deleted_source_discards_report(self):
+        for mutation in ("Path(__file__).write_text('# changed')", "Path(__file__).unlink()"):
+            with self.subTest(mutation=mutation):
+                result = self.run_child(
+                    'from pathlib import Path\n' + mutation + '\n'
+                    + 'print(' + repr(json.dumps({'records': [dict(
+                        construction_seconds=0, training_seconds=0,
+                        evaluation_seconds=0)]})) + ')\n')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('source changed or became unreadable', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)

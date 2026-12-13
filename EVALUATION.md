@@ -421,3 +421,12 @@ fail with a diagnostic and no stdout report. Zero durations remain valid.
 This validates timing accounting only; it does not validate solver quality or
 enforce the expected experiment size. A successful child exit alone is not
 evidence that its measurements are usable.
+
+New measurements record SHA-256 hashes of both the training script and the
+measurement wrapper, captured before the timer starts. The training script is
+checked again after the timer stops; a changed or missing file discards the
+report. These checks catch persistent edits during a run, not transient edits
+that are reverted before the final check or changes in imported dependencies.
+Compare hashes, child environment metadata, command and measurement boundaries
+before comparing runs. Matching metadata alone does not control background load.
+Older saved reports may lack the wrapper hash; do not infer it retroactively.

@@ -38,6 +38,9 @@ def main():
     directory = Path(__file__).resolve().parent
     command = [sys.executable, 'timed_training.py', '--seconds', '1',
                '--seeds', '17', '29', '43']
+    source_path = directory / 'timed_training.py'
+    source_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    wrapper_hash = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     start = time.perf_counter()
     try:
         completed = subprocess.run(command, cwd=directory, capture_output=True,
@@ -48,6 +51,14 @@ def main():
             print(error.stderr, file=sys.stderr, end='')
         raise SystemExit(1) from None
     elapsed = time.perf_counter() - start
+    try:
+        final_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    except OSError:
+        final_hash = None
+    if final_hash != source_hash:
+        print('Training source changed or became unreadable during measurement; '
+              'discarding report.', file=sys.stderr)
+        raise SystemExit(1)
     try:
         report = json.loads(completed.stdout)
     except json.JSONDecodeError:
@@ -68,8 +79,8 @@ def main():
         'parent_elapsed_seconds': elapsed,
         'sum_child_stage_seconds': measured,
         'outside_child_stages_seconds': elapsed - measured,
-        'timed_training_sha256': hashlib.sha256(
-            (directory / 'timed_training.py').read_bytes()).hexdigest(),
+        'timed_training_sha256': source_hash,
+        'measurement_wrapper_sha256': wrapper_hash,
         'limitations': 'Single local observation; uncontrolled background load. '
                       'Parent JSON parsing and writing this report occur after the timer.',
         'child_stderr': completed.stderr,
