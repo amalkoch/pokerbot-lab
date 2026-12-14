@@ -430,3 +430,65 @@ that are reverted before the final check or changes in imported dependencies.
 Compare hashes, child environment metadata, command and measurement boundaries
 before comparing runs. Matching metadata alone does not control background load.
 Older saved reports may lack the wrapper hash; do not infer it retroactively.
+
+### Repeat complete measurements before comparing runtime
+
+Use three complete invocations as a small descriptive pilot. Run them
+sequentially on the same machine and power mode, with no intentional concurrent
+training or test suite. Keep the first invocation: this protocol measures fresh
+processes and does not discard a slow run as a warmup. Record background activity
+and power/thermal conditions separately; the environment fields do not capture
+all of these. Three runs provide a range, not a confidence interval or proof of
+stable performance.
+
+From the repository root, the following command creates a new temporary folder,
+keeps each raw report, checks comparison metadata and prints median/min/max in
+seconds. It requires the existing OpenSpiel environment and takes roughly a
+minute on the machine used for the earlier observation. If any invocation fails,
+it stops; retain the folder and investigate rather than silently retrying until
+three successful results appear.
+
+```sh
+.venv/bin/python - <<'PYCODE'
+import json
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import tempfile
+
+folder = Path(tempfile.mkdtemp(prefix='pokerbot-timing-'))
+print('Reports:', folder, flush=True)
+reports = []
+for repeat in range(3):
+    result = subprocess.run([sys.executable, 'measure_training_cli.py'],
+                            capture_output=True, text=True)
+    (folder / f'run-{repeat + 1}.stdout').write_text(result.stdout)
+    (folder / f'run-{repeat + 1}.stderr').write_text(result.stderr)
+    result.check_returncode()
+    reports.append(json.loads(result.stdout))
+
+reference = reports[0]
+for report in reports[1:]:
+    for key in ('command', 'scope', 'timed_training_sha256',
+                'measurement_wrapper_sha256'):
+        if report[key] != reference[key]:
+            raise ValueError(f'Incomparable runs: {key} differs')
+    if report['child_report']['environment'] != reference['child_report']['environment']:
+        raise ValueError('Incomparable runs: environment differs')
+for key in ('parent_elapsed_seconds', 'sum_child_stage_seconds',
+            'outside_child_stages_seconds'):
+    values = [report[key] for report in reports]
+    print(key, 'median', statistics.median(values), 'min', min(values), 'max', max(values))
+PYCODE
+```
+
+Compare the three metrics separately. A median residual is the median of the
+per-run residuals, not generally the difference of the other two medians.
+The 18 solver records inside one invocation are different workloads, not 18
+independent observations of complete process runtime. Fixed seeds also do not
+fix iteration counts under a wall-clock budget. Keep solver quality and iteration
+counts alongside runtime when interpreting changes; a faster complete process
+alone does not establish a stronger policy. For comparisons across revisions,
+record the intended source differences explicitly and keep the remaining
+conditions fixed instead of bypassing the same-version checks without explanation.
