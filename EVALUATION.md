@@ -492,3 +492,59 @@ counts alongside runtime when interpreting changes; a faster complete process
 alone does not establish a stronger policy. For comparisons across revisions,
 record the intended source differences explicitly and keep the remaining
 conditions fixed instead of bypassing the same-version checks without explanation.
+
+### Quality varies even when total runtime barely changes
+
+The [December 14 three-run pilot](results/training_cli_pilot.json) retains all
+54 solver records and the three complete timing envelopes. Its source hashes
+match commit `b4da47b`; Python 3.11.15 and OpenSpiel 2.0.2 ran on macOS ARM64.
+These are the previously collected observations, not a new training experiment.
+All three runs used the same command, seeds, source hashes and reported environment.
+
+For each game and algorithm, first take the median of its three records within
+one complete invocation. The table reports the minimum and maximum of those
+three invocation medians. It does not pool nine observations into independent
+replicates, and the iteration and quality endpoints need not come from the same
+record or invocation. Lower exploitability is better within each game.
+
+| Game | Algorithm | Range of median iterations | Range of median exploitability |
+| --- | --- | ---: | ---: |
+| kuhn_poker | cfr | 45,995–49,396 | 3.1095621e-05–3.7980826e-05 |
+| kuhn_poker | cfr_plus | 48,432–49,877 | 4.1666974e-06–5.8188949e-06 |
+| kuhn_poker | external_mccfr | 360,042–375,230 | 0.0011933422–0.0019593551 |
+| leduc_poker | cfr | 176–182 | 0.056991034–0.061540376 |
+| leduc_poker | cfr_plus | 150–152 | 0.0071120594–0.0074065631 |
+| leduc_poker | external_mccfr | 51,756–52,144 | 0.10021815–0.11068304 |
+
+Total process runtime varied only from 18.351 to 18.439 seconds, while Kuhn
+external-sampling MCCFR's median exploitability ranged from 0.0011933 to
+0.0019594. A fixed time budget keeps elapsed time similar while allowing different
+numbers of updates and different resulting policies. Even deterministic CFR
+variants can end on different iterations. The same MCCFR seeds do not eliminate
+this effect when the stopping iteration changes.
+
+CFR+ had the lowest median exploitability in each of these three invocations
+for both games. That is a description of this small, one-second-budget pilot,
+not evidence of general superiority or tournament strength. The pilot does not
+isolate scheduling, thermal effects or other sources of variation.
+
+Recompute the table without OpenSpiel or further training:
+
+```sh
+python3 - <<'PYCODE'
+import json
+import statistics
+from pathlib import Path
+reports = json.loads(Path('results/training_cli_pilot.json').read_text())['reports']
+for game in ('kuhn_poker', 'leduc_poker'):
+    for algorithm in ('cfr', 'cfr_plus', 'external_mccfr'):
+        groups = [[row for row in report['child_report']['records']
+                   if row['game'] == game and row['algorithm'] == algorithm]
+                  for report in reports]
+        ranges = []
+        for metric in ('iterations', 'exploitability'):
+            medians = [statistics.median(row[metric] for row in group) for group in groups]
+            ranges.append((min(medians), max(medians)))
+        print(game, algorithm, *ranges)
+PYCODE
+```
